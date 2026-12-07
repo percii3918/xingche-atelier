@@ -1,0 +1,16 @@
+{
+  "name": "星澈閣 · AI 創作管理站",
+  "short_name": "星澈閣",
+  "description": "SillyTavern 仙俠長篇 RPG 的提示詞、角色卡、世界書與模型測試管理站。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#102f30",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
