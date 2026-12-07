@@ -1,6 +1,30 @@
 // 星澈閣 · AI 助手（OpenRouter，金鑰只存在本機 localStorage，不進入備份檔）
 const AI_KEY='xingche-ai',AI_URL='https://openrouter.ai/api/v1'
-const AI_MODELS=['anthropic/claude-sonnet-5.5','deepseek/deepseek-v4.1-flash','google/gemini-3.8-flash','anthropic/claude-opus-5.5']
+// 常用：[ID, 說明]；免費：OpenRouter 的 :free 模型，有速率限制，供應商可能保存輸入內容
+const AI_COMMON=[['anthropic/claude-sonnet-5.5','文筆與判斷均衡（預設）'],['anthropic/claude-opus-5.5','最細膩，較貴'],['anthropic/claude-haiku-5.5','快又便宜'],['deepseek/deepseek-v4.1-flash','最省錢，日常首選'],['deepseek/deepseek-v4-pro','DeepSeek 進階版'],['google/gemini-3.8-flash','長文脈絡'],['openai/gpt-6.2-sol','OpenAI'],['moonshotai/kimi-k3.1-pro','Kimi，中文表現佳'],['qwen/qwen4-max','通義千問']]
+const AI_FREE=[['nvidia/nemotron-3-ultra-550b-a55b:free','免費中規模最大'],['google/gemma-4-31b-it:free','Google 開源'],['nvidia/nemotron-3.5-super-vl:free','NVIDIA'],['google/gemma-4-26b-a4b-it:free','Google 開源，較快']]
+const AI_MODELS=AI_COMMON.map(x=>x[0]),AI_PRICE='xingche-models'
+let aiPrices=(()=>{try{return JSON.parse(localStorage.getItem(AI_PRICE))||{t:0,m:{}}}catch{return {t:0,m:{}}}})(),aiBrowse=[]
+const aiMine=c=>(c.models||[]).filter(id=>!AI_MODELS.includes(id)&&!AI_FREE.some(x=>x[0]===id))
+const aiCur=c=>c.model||AI_MODELS[0]
+async function aiLoadPrices(force){if(!force&&Date.now()-aiPrices.t<864e5&&Object.keys(aiPrices.m).length)return
+ try{let r=await fetch(AI_URL+'/models');if(!r.ok)return;let m={};aiBrowse=(await r.json()).data.map(x=>{let o=[x.id,x.name||x.id,+x.pricing?.prompt*1e6,+x.pricing?.completion*1e6,x.context_length||0];m[x.id]=o.slice(1);return o})
+  aiPrices={t:Date.now(),m};try{localStorage.setItem(AI_PRICE,JSON.stringify(aiPrices))}catch{}aiFillModels()}catch{}}
+function aiPriceText(id){let p=aiPrices.m[id];if(!p)return id.endsWith(':free')?'免費':'';if(!p[1]&&!p[2])return '免費';let f=n=>n<1?n.toFixed(2):n<10?n.toFixed(1):Math.round(n);return '$'+f(p[1])+' / $'+f(p[2])}
+function aiModelOpts(){let c=aiCfg(),cur=aiCur(c),o=(id,note)=>'<option value="'+esc(id)+'" '+(id===cur?'selected':'')+'>'+esc((aiPrices.m[id]?.[0]||id).replace(/^[^:]+: /,''))+(note?' · '+esc(note):'')+(aiPriceText(id)?'（'+aiPriceText(id)+'）':'')+'</option>',mine=aiMine(c)
+ if(![...AI_MODELS,...AI_FREE.map(x=>x[0]),...mine].includes(cur))mine.unshift(cur)
+ return '<optgroup label="常用">'+AI_COMMON.map(x=>o(...x)).join('')+'</optgroup><optgroup label="免費（有速率限制）">'+AI_FREE.map(x=>o(...x)).join('')+'</optgroup>'+(mine.length?'<optgroup label="我的模型">'+mine.map(id=>o(id)).join('')+'</optgroup>':'')}
+function aiFillModels(){let s=$('aiModel');if(s){s.innerHTML=aiModelOpts();aiModelHint()}}
+function aiModelHint(){let el=$('aiHint'),id=val('aiModel');if(!el)return;let p=aiPrices.m[id],free=id.endsWith(':free')||(p&&!p[1]&&!p[2])
+ el.textContent=(p?'每百萬 tokens：輸入 $'+p[1].toFixed(2)+'、輸出 $'+p[2].toFixed(2)+(p[3]?' · 上下文 '+(p[3]>=1e6?(p[3]/1e6).toFixed(1)+'M':Math.round(p[3]/1e3)+'K'):''):'價格讀取中或未知')+(free?' · 免費模型有速率限制，供應商可能保存輸入內容，不建議放未公開的創作。':'')}
+function aiPickModel(){let c=aiCfg();c.model=val('aiModel');aiStore(c);aiModelHint()}
+function aiBrowser(free=false){if(!aiBrowse.length){toast('正在讀取模型清單…');aiLoadPrices(true).then(()=>aiBrowse.length?aiBrowser(free):alert('無法讀取 OpenRouter 模型清單，請檢查網路'));return}
+ modal('瀏覽 OpenRouter 模型','<div class="flex wrap"><input id=mbQ type=search placeholder="搜尋名稱或 ID，例如 claude、deepseek、gemma" style="flex:1" oninput="aiBrowseList()"><label><input type=checkbox id=mbFree '+(free?'checked':'')+' onchange="aiBrowseList()"> 只看免費</label><select id=mbSort onchange="aiBrowseList()" aria-label="排序"><option>價格低到高</option><option>價格高到低</option><option>名稱</option></select></div><small id=mbN></small><div id=mbList></div>');aiBrowseList()}
+function aiBrowseList(){let q=val('mbQ').toLowerCase(),fr=$('mbFree').checked,so=$('mbSort').selectedIndex,c=aiCfg(),have=[...AI_MODELS,...AI_FREE.map(x=>x[0]),...aiMine(c)],cost=x=>x[2]+x[3]
+ let a=aiBrowse.filter(x=>(!q||(x[0]+' '+x[1]).toLowerCase().includes(q))&&(!fr||!cost(x))&&!/:batch$/.test(x[0]));a.sort(so===2?(x,y)=>x[1].localeCompare(y[1]):so?(x,y)=>cost(y)-cost(x):(x,y)=>cost(x)-cost(y))
+ $('mbN').textContent='符合 '+a.length+' 個'+(a.length>120?'，顯示前 120 個':'')
+ $('mbList').innerHTML=a.slice(0,120).map(x=>'<div class="flex between" style="border-bottom:1px solid #e2e8e5;padding:10px 0;gap:12px"><div style="min-width:0"><b>'+esc(x[1])+'</b><br><small style="overflow-wrap:anywhere">'+esc(x[0])+' · '+(cost(x)?'$'+x[2].toFixed(2)+' / $'+x[3].toFixed(2):'免費')+(x[4]?' · '+(x[4]>=1e6?(x[4]/1e6).toFixed(1)+'M':Math.round(x[4]/1e3)+'K'):'')+'</small></div>'+(have.includes(x[0])?'<small>已在清單</small>':btn('加入',"aiAddModel('"+esc(x[0]).replace(/'/g,'')+"')"))+'</div>').join('')}
+function aiAddModel(id){let c=aiCfg();c.models=[...aiMine(c),id];if(aiStore(c)){aiFillModels();aiBrowseList();toast('已加入「我的模型」')}}
 const aiTools={polish:'提示詞潤飾',extract:'聊天紀錄抽取設定',audit:'語意一致性檢查',card:'角色卡補全'}
 const aiTips={polish:'檢查語意重複、指令衝突與歧義，並精簡 Token，保留核心意圖與玩家角色控制權。',extract:'貼上一段 SillyTavern 聊天紀錄，整理出新人物、事件、伏筆與世界書條目，勾選後匯入為「待確認」資料。',audit:'讀懂內容後比對設定，找出規則比對抓不到的矛盾：角色失憶、時間倒退、知情範圍外洩、玩家角色被代寫。',card:'依角色卡現有內容與關聯設定，補寫背景、性格、相遇情境、開場白與範例對話，逐欄確認後存成新版本。'}
 const aiKinds=['世界書條目','人物關係','勢力','地理','事件','未完成伏筆','時間線','新人物模板']
@@ -11,20 +35,20 @@ function aiOpen(t,text){aiTool=t;aiSeed=text||'';go(8)}
 function aiSys(){return '你是「'+d.brand+'」的創作助手，協助 SillyTavern 長篇仙俠／修真 RPG 的提示詞、角色卡與世界書工作。\n規則：\n- 使用繁體中文與台灣慣用語。\n- 世界書觸發關鍵詞一律以半形英文逗號分隔。\n- '+guard+'\n- 嚴格區分原文已確立的內容與你的推測；推測必須標明「推測」，不得捏造原文沒有的事實。\n- 文風古雅而不晦澀、細膩而不拖沓，避免堆砌形容詞與空洞辭藻。'}
 
 function aiUI(){
- let c=aiCfg(),models=c.models?.length?c.models:AI_MODELS,ready=!!c.key
+ let c=aiCfg(),ready=!!c.key;aiLoadPrices()
  $('list').innerHTML=
- '<details class="card pad" '+(ready?'':'open')+'><summary><b>連線設定</b>　<span class=muted>'+(ready?'已設定金鑰 · '+esc(c.model||models[0]):'尚未設定金鑰')+'</span></summary>'+
+ '<details class="card pad" '+(ready?'':'open')+'><summary><b>連線設定</b>　<span class=muted>'+(ready?'已設定金鑰 · '+esc(aiCur(c)):'尚未設定金鑰')+'</span></summary>'+
  '<p class=muted>使用 OpenRouter：一把金鑰即可切換 Claude、DeepSeek、Gemini 等模型。到 <a href="https://openrouter.ai/keys" target=_blank rel=noopener>openrouter.ai/keys</a> 建立金鑰，費用依用量由你的帳號扣款。金鑰只存在這台裝置，不會寫入備份檔，也不會傳給 OpenRouter 以外的地方。</p>'+
  field('aiKey',ready?'更換金鑰（留空則沿用）':'OpenRouter API 金鑰','','password')+
  '<div class=two>'+field('aiTemp','溫度（0–2，越高越有變化）',c.temp??0.7,'number')+field('aiMax','單次輸出上限（tokens）',c.max??6000,'number')+'</div>'+
- field('aiModels','模型清單（每行一個 OpenRouter 模型 ID）',models.join('\n'),'area')+
+ field('aiModels','我的模型（常用與免費模型已內建；每行一個 OpenRouter 模型 ID）',aiMine(c).join('\n'),'area')+
  '<div class="flex wrap">'+btn('儲存設定','aiSave()','primary')+btn('測試連線','aiTest()')+(ready?btn('清除金鑰','aiForget()','plain'):'')+'</div><p id=aiNet class=muted></p></details>'+
  '<div class="flex wrap" style="margin:18px 0">'+Object.entries(aiTools).map(([k,t])=>btn(t,"aiTool='"+k+"';aiSeed='';aiUI()",k===aiTool?'primary':'')).join('')+'</div>'+
  box(title(aiTools[aiTool])+'<p class=muted>'+aiTips[aiTool]+'</p>'+aiForm()+
-  '<div class=two>'+field('aiModel','使用模型',c.model||models[0],models)+'<div></div></div>'+
+  '<label>使用模型<select id=aiModel onchange="aiPickModel()">'+aiModelOpts()+'</select></label><small id=aiHint class=muted></small><div class="flex wrap" style="margin:8px 0 14px">'+btn('瀏覽全部模型','aiBrowser()','plain')+btn('只看免費模型','aiBrowser(true)','plain')+'</div>'+
   '<div class="flex wrap">'+btn(ic(15)+'開始','aiRun()','primary')+btn('停止','aiStop()','plain')+'</div>')+
  box(flex(title('AI 輸出'),'<small id=aiStat></small>')+'<textarea id=aiOut style="width:100%;min-height:38vh" placeholder="結果會逐字顯示在這裡，可直接修改。"></textarea><div id=aiAct class="flex wrap"></div>')
- aiSeed=''
+ aiSeed='';aiModelHint()
 }
 function aiRowPick(list,label){return field('aiRow',label,'',['（不帶入）',...list.map(x=>x.name)])}
 function aiForm(){
@@ -36,8 +60,8 @@ function aiForm(){
  let cs=r.filter(x=>x.type===types[1]);return (cs.length?field('aiRow','角色卡','',cs.map(x=>x.name)):'<p>目前作品沒有角色卡，請先建立。</p>')+field('aiMode','補全方式','',['只補空白欄位','全部提出改寫建議'])+field('aiIn','額外要求（選填）',aiSeed,'area')
 }
 function aiSave(){let c=aiCfg(),k=val('aiKey'),m=val('aiModels').split('\n').map(x=>x.trim()).filter(Boolean),t=Number(val('aiTemp')),mx=Math.round(Number(val('aiMax')))
- if(k)c.key=k;if(!c.key)return alert('請填入金鑰');if(!m.length)return alert('至少需要一個模型');if(!(t>=0&&t<=2))return alert('溫度需介於 0 到 2');if(!(mx>=256&&mx<=64000))return alert('輸出上限需介於 256 到 64000')
- Object.assign(c,{models:m,temp:t,max:mx});if(!m.includes(c.model))c.model=m[0];if(aiStore(c)){toast('AI 設定已儲存在這台裝置');aiUI()}}
+ if(k)c.key=k;if(!c.key)return alert('請填入金鑰');if(!(t>=0&&t<=2))return alert('溫度需介於 0 到 2');if(!(mx>=256&&mx<=64000))return alert('輸出上限需介於 256 到 64000')
+ Object.assign(c,{models:m,temp:t,max:mx});if(aiStore(c)){toast('AI 設定已儲存在這台裝置');aiUI()}}
 function aiForget(){if(!confirm('從這台裝置移除金鑰？'))return;let c=aiCfg();delete c.key;aiStore(c);aiUI()}
 async function aiTest(){let k=val('aiKey')||aiCfg().key,o=$('aiNet');if(!k)return alert('請先填入金鑰');o.textContent='連線中…'
  try{let r=await fetch(AI_URL+'/key',{headers:{Authorization:'Bearer '+k}});if(!r.ok)throw Error(r.status===401?'金鑰無效':'回應 '+r.status);let j=(await r.json()).data||{};o.textContent='連線成功'+(j.label?' · '+j.label:'')+(j.usage!=null?' · 已用 $'+Number(j.usage).toFixed(4):'')+(j.limit!=null?' · 額度 $'+j.limit:'')}
