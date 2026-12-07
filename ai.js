@@ -67,9 +67,9 @@ async function aiTest(){let k=val('aiKey')||aiCfg().key,o=$('aiNet');if(!k)retur
  try{let r=await fetch(AI_URL+'/key',{headers:{Authorization:'Bearer '+k}});if(!r.ok)throw Error(r.status===401?'金鑰無效':'回應 '+r.status);let j=(await r.json()).data||{};o.textContent='連線成功'+(j.label?' · '+j.label:'')+(j.usage!=null?' · 已用 $'+Number(j.usage).toFixed(4):'')+(j.limit!=null?' · 額度 $'+j.limit:'')}
  catch(e){o.textContent='連線失敗：'+(e.name==='TypeError'?'無法連到 OpenRouter，請檢查網路':e.message)}}
 
-async function aiCall(messages,onTok,signal){
+async function aiCall(messages,onTok,signal,model){
  let c=aiCfg();if(!c.key)throw Error('請先在「連線設定」填入 OpenRouter API 金鑰')
- let r=await fetch(AI_URL+'/chat/completions',{method:'POST',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json','HTTP-Referer':location.origin,'X-Title':'Xingche Atelier'},body:JSON.stringify({model:val('aiModel'),messages,stream:true,temperature:c.temp??0.7,max_tokens:c.max??6000,usage:{include:true}})})
+ let r=await fetch(AI_URL+'/chat/completions',{method:'POST',signal,headers:{Authorization:'Bearer '+c.key,'Content-Type':'application/json','HTTP-Referer':location.origin,'X-Title':'Xingche Atelier'},body:JSON.stringify({model:model||$('aiModel')?.value||aiCur(c),messages,stream:true,temperature:c.temp??0.7,max_tokens:c.max??6000,usage:{include:true}})})
  if(!r.ok){let m='';try{m=JSON.parse(await r.text()).error?.message||''}catch{}throw Error(({400:'請求格式或模型 ID 有誤',401:'金鑰無效或已失效',402:'OpenRouter 帳戶餘額不足',403:'此內容被模型供應商拒絕',408:'模型回應逾時',429:'請求過於頻繁，請稍後再試',502:'模型暫時無法使用，可換個模型再試',503:'目前沒有可用的供應商，可換個模型再試'})[r.status]||'連線失敗（'+r.status+'）'+(m?'：'+m:''))}
  let rd=r.body.getReader(),dec=new TextDecoder(),buf='',out='',usage=null
  for(;;){let {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let ls=buf.split('\n');buf=ls.pop()
