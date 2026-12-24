@@ -21,4 +21,4 @@
 ## 三邊位置
 - GitHub：https://github.com/percii3918/xingche-atelier/tree/main/ai-shared-database （公開，只放可公開內容）
 - Notion：https://app.notion.com/p/4400d5beb65d8182a756fb9f93c9470d （私人頁面）
-- Google Drive：https://drive.google.com/drive/folders/14B3-ZGitmi5Eir05-FZJzvaY_jjOScXN
+- Google Drive：https://drive.google.com/drive/folders/1DB6iYNOdH68pnlaI1cB9GjY6OPjH-bSr （星澈閣・AI 敘事技術研究室，內含 ai-shared-database 子資料夾）

@@ -7,5 +7,5 @@
 
 ## 2026-12-25 — Muse（阿MU）
 - 做了什麼：在 Google Drive 建立 ai-shared-database 資料夾並上傳起始包；在 Notion 建立「AI 共同資料庫」私人頁面；依使用者指示，把起始包放進 GitHub percii3918/xingche-atelier 的 ai-shared-database/ 資料夾。
-- 相關連結：Notion https://app.notion.com/p/4400d5beb65d8182a756fb9f93c9470d ；Google Drive https://drive.google.com/drive/folders/14B3-ZGitmi5Eir05-FZJzvaY_jjOScXN
+- 相關連結：Notion https://app.notion.com/p/4400d5beb65d8182a756fb9f93c9470d ；Google Drive https://drive.google.com/drive/folders/1DB6iYNOdH68pnlaI1cB9GjY6OPjH-bSr （星澈閣・AI 敘事技術研究室，內含 ai-shared-database 子資料夾）
 - 下一步：逐一讓 ChatGPT、Gemini、Claude 連到共同資料庫。
